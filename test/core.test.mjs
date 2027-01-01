@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { workspacePath, relevantMemory, extractText } from '../core.mjs';
+import { workspacePath, relevantMemory, trainFeedbackModel, extractText } from '../core.mjs';
 
 test('workspace paths stay relative', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agent-test-'));
@@ -19,6 +19,17 @@ test('feedback is ranked by matching task words', () => {
   const entries = [{ task: 'write calculator', feedback: 'Use tests' }, { task: 'draw diagram', feedback: 'Use labels' }];
   assert.deepEqual(relevantMemory(entries, 'calculator'), [entries[0]]);
   assert.deepEqual(relevantMemory(entries, 'unrelated'), []);
+});
+
+test('feedback classifier learns repeated correction labels', () => {
+  const examples = [
+    { task: 'calculator arithmetic functions', feedback: 'Add unit tests' },
+    { task: 'calculator multiplication functions', feedback: 'Add unit tests' },
+    { task: 'diagram layout colors', feedback: 'Use labels' }
+  ];
+  const model = trainFeedbackModel(examples);
+  assert.equal(model.classes.get('Add unit tests').examples, 2);
+  assert.equal(relevantMemory(examples, 'calculator functions')[0].feedback, 'Add unit tests');
 });
 
 test('extracts text from response messages', () => {
