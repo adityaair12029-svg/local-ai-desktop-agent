@@ -1,0 +1,20 @@
+* { box-sizing: border-box; }
+body { margin: 0; padding: 19px; background: #171a23; color: #edf0f8; font: 14px "Segoe UI", sans-serif; }
+header, .row { display: flex; align-items: center; gap: 10px; }
+header { margin-bottom: 16px; }
+.mark { background: #7968ec; border-radius: 13px; padding: 12px; font-weight: 700; }
+h1 { font-size: 21px; margin: 0 0 2px; }
+small { color: #aab3c8; line-height: 1.4; }
+details, #approval, #log { background: #222735; border: 1px solid #343b4c; border-radius: 10px; padding: 12px; }
+summary { cursor: pointer; font-weight: 600; }
+label { display: block; margin: 10px 0; }
+input:not([type=checkbox]), textarea { display: block; width: 100%; margin-top: 5px; padding: 9px; border: 1px solid #424a60; border-radius: 7px; background: #141823; color: inherit; font: inherit; }
+textarea { resize: vertical; }
+button { border: 0; background: #333b50; color: inherit; padding: 9px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
+button:disabled { opacity: .5; cursor: default; }
+.primary { background: #705ce4; color: white; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+#approval { margin-top: 12px; border-color: #a694ff; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.4 "Segoe UI", sans-serif; }
+#log { max-height: 150px; overflow: auto; margin-bottom: 0; }
+#proposal { max-height: 160px; overflow: auto; }
