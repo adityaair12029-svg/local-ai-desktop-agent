@@ -4,13 +4,15 @@ A small Windows desktop and coding assistant built with Node.js and the OpenAI R
 
 ## Desktop popup
 
-For a floating window with a microphone button, open the `popup` folder and double-click `start.cmd`. The first launch installs Electron and desktop-control dependencies and needs an internet connection and Node.js with npm. It may take several minutes. This is a source distribution, not a prebuilt installer.
+For a floating window with a microphone button, open the `popup` folder and double-click `start.cmd`. The first launch builds a small Windows desktop component with the .NET Framework compiler and installs Electron. It needs an internet connection and Node.js with npm. It may take several minutes. This is a source distribution, not a prebuilt installer. Visual Studio is not required.
 
 Enter your OpenAI API key in the popup. Select **Record voice** to dictate a task. Enable **Run after transcription** if you want the task to start after recording. To allow screen-based actions, select **Allow screen images for this task**. Review and approve each proposed action in the popup. Select **Stop** to interrupt the task.
 
 Voice recordings and approved screen images are sent to OpenAI. API usage may incur charges. The key is held in the running popup and is not saved by the app. Windows may ask for microphone permission. The popup does not require the PowerShell scripts used by the older terminal mode.
 
-The popup uses the primary display. Desktop controls require the native RobotJS dependency to install successfully. If installation fails, see the terminal message from `start.cmd`. This popup is a basic prototype and has not been tested with a live API key or microphone on every Windows setup.
+The popup uses the primary display. Hold Alt, press D, then press A within 1.5 seconds to show or hide it while it is running. The shortcut temporarily takes over Alt+D and Alt+A. If those keys are already in use, Ctrl+Shift+Space or the tray icon can also toggle the window. Closing the window hides it; use the tray menu to quit.
+
+The desktop component uses Windows and .NET Framework, without RobotJS or a C++ build. If installation fails, see the terminal message from `start.cmd`. This popup is a basic prototype and has not been tested with a live API key or microphone on every Windows setup.
 
 ## Requirements
 
