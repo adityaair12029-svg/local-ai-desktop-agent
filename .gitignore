@@ -3,3 +3,4 @@ workspace-popup/
 .agent-memory.json
 .env
 node_modules/
+popup/DesktopBridge.exe
