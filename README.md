@@ -29,7 +29,7 @@ For desktop tasks, try “Describe the current screen” and approve the screens
 
 Use `/remember` to save task keywords and a correction or preference. On later tasks, the agent retrieves up to five entries with matching words. Use `/memory` to view them and `/quit` to exit. The local `.agent-memory.json` file can be edited or removed manually. Relevant entries are sent to the API when you approve a task.
 
-This is feedback-based memory. It does not train or modify model weights, run unattended, or guarantee improvement. Actual fine-tuning would require a supported model, curated examples, evaluation and a separate training process.
+The agent retrains a small local Naive Bayes classifier from your task/correction examples when selecting feedback. Reuse the same correction text across similar tasks to teach a class. This does not modify the language model's weights or guarantee improvement. Fine-tuning the language model would require a supported model, curated examples, evaluation and a separate training process.
 
 ## Tests
 
