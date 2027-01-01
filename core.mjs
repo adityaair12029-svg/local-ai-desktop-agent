@@ -63,7 +63,7 @@ export function extractText(response) {
 export const actionSchema = {
   type: 'object', additionalProperties: false,
   properties: {
-    action: { type: 'string', enum: ['list', 'read', 'write', 'screenshot', 'click', 'type', 'finish'] },
+    action: { type: 'string', enum: ['list', 'read', 'write', 'screenshot', 'click', 'type', 'scroll', 'key', 'finish'] },
     path: { type: 'string' }, content: { type: 'string' },
     x: { type: 'integer' }, y: { type: 'integer' }, message: { type: 'string' }
   },
