@@ -1,0 +1,9 @@
+{
+  "name": "local-ai-popup",
+  "version": "0.3.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": { "start": "electron ." },
+  "dependencies": { "robotjs": "0.8.0" },
+  "devDependencies": { "electron": "43.3.0" }
+}
