@@ -46,5 +46,29 @@ public static class DesktopMouse {
     $escaped = [regex]::Replace($text, '[+^%~(){}\[\]]', { param($m) '{' + $m.Value + '}' })
     [System.Windows.Forms.SendKeys]::SendWait($escaped)
   }
+  'key' {
+    $keys = @{ Enter = '{ENTER}'; Tab = '{TAB}'; Escape = '{ESC}'; Up = '{UP}'; Down = '{DOWN}'; Left = '{LEFT}'; Right = '{RIGHT}' }
+    if (-not $keys.ContainsKey([string]$request.content)) { throw 'Unsupported key.' }
+    [System.Windows.Forms.SendKeys]::SendWait($keys[[string]$request.content])
+  }
+  'scroll' {
+    $x = [int]$request.x
+    $y = [int]$request.y
+    if ($x -lt 0 -or $y -lt 0 -or $x -ge $bounds.Width -or $y -ge $bounds.Height) {
+      throw 'Coordinates are outside the primary screen.'
+    }
+    if ($request.content -notin @('up', 'down')) { throw 'Use up or down.' }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class DesktopWheel {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+}
+'@
+    if (-not [DesktopWheel]::SetCursorPos($bounds.X + $x, $bounds.Y + $y)) { throw 'Could not move cursor.' }
+    $amount = if ($request.content -eq 'up') { [uint32]360 } else { [uint32]4294966936 }
+    [DesktopWheel]::mouse_event(0x0800, 0, 0, $amount, [UIntPtr]::Zero)
+  }
   default { throw 'Unknown desktop action.' }
 }
