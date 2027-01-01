@@ -1,8 +1,11 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, screen, session } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, screen, session, globalShortcut, Tray, Menu, nativeImage } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-let win, robot, core, running, pending;
+const { execFile } = require('node:child_process');
+const { promisify } = require('node:util');
+const execFileAsync = promisify(execFile);
+let win, core, running, pending, tray, shortcutTimer, quitting = false;
 const root = path.join(__dirname, '..', 'workspace-popup');
 const send = (kind, data = {}) => { if (win && !win.isDestroyed()) win.webContents.send('agent:event', { kind, ...data }); };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -30,12 +33,14 @@ async function api(key, endpoint, body, signal, json = true) {
   return response.json();
 }
 function validSender(event) { return win && !win.isDestroyed() && event.sender === win.webContents; }
-function getRobot() {
-  if (!robot) throw new Error('Desktop controls could not load. Check the installation output.');
-  return robot;
+async function bridge(args) {
+  const result = await execFileAsync(path.join(__dirname, 'DesktopBridge.exe'), args.map(String), {
+    windowsHide: true, maxBuffer: 1024 * 1024
+  });
+  return result.stdout.trim();
 }
 async function capture() {
-  const r = getRobot(), size = r.getScreenSize();
+  const size = JSON.parse(await bridge(['size']));
   win.hide();
   try {
     await delay(350);
@@ -49,22 +54,22 @@ async function capture() {
   } finally { if (win && !win.isDestroyed()) win.showInactive(); }
 }
 async function control(a) {
-  const r = getRobot(), size = r.getScreenSize();
+  const size = JSON.parse(await bridge(['size']));
   if (a.action === 'click' || a.action === 'scroll') {
     if (a.x < 0 || a.y < 0 || a.x >= size.width || a.y >= size.height) throw new Error('Point is outside the primary screen.');
   }
   if (a.action === 'type' && (a.content.length > 1000 || /[^\x20-\x7e]/.test(a.content))) throw new Error('Typing supports up to 1000 ASCII characters.');
-  const keys = { Enter: 'enter', Tab: 'tab', Escape: 'escape', Up: 'up', Down: 'down', Left: 'left', Right: 'right' };
-  if (a.action === 'key' && !Object.hasOwn(keys, a.content)) throw new Error('Unsupported key.');
+  const keys = ['Enter', 'Tab', 'Escape', 'Up', 'Down', 'Left', 'Right'];
+  if (a.action === 'key' && !keys.includes(a.content)) throw new Error('Unsupported key.');
   if (a.action === 'scroll' && !['up', 'down'].includes(a.content)) throw new Error('Scroll must be up or down.');
   win.hide();
   try {
     await delay(300);
     if (running?.signal.aborted) throw new Error('Stopped.');
-    if (a.action === 'click') { r.moveMouse(a.x, a.y); r.mouseClick(); }
-    if (a.action === 'scroll') { r.moveMouse(a.x, a.y); r.scrollMouse(0, a.content === 'up' ? 3 : -3); }
-    if (a.action === 'type') r.typeString(a.content);
-    if (a.action === 'key') r.keyTap(keys[a.content]);
+    if (a.action === 'click') await bridge(['click', a.x, a.y]);
+    if (a.action === 'scroll') await bridge(['scroll', a.x, a.y, a.content]);
+    if (a.action === 'type') await bridge(['type', Buffer.from(a.content, 'utf8').toString('base64')]);
+    if (a.action === 'key') await bridge(['key', a.content]);
   } finally { if (win && !win.isDestroyed()) win.showInactive(); }
 }
 async function run(data) {
@@ -141,7 +146,6 @@ async function run(data) {
 
 app.whenReady().then(async () => {
   core = await import('../core.mjs');
-  try { robot = require('robotjs'); } catch { robot = null; }
   win = new BrowserWindow({
     width: 460, height: 760, minWidth: 380, minHeight: 500, alwaysOnTop: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
@@ -150,12 +154,31 @@ app.whenReady().then(async () => {
   win.setPosition(area.x + Math.max(0, area.width - 480), area.y + 20);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', event => event.preventDefault());
+  win.on('close', event => { if (!quitting) { event.preventDefault(); win.hide(); } });
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
     callback(contents === win.webContents && permission === 'media' &&
       (!details.mediaTypes || details.mediaTypes.every(t => t === 'audio')));
   });
   await win.loadFile(path.join(__dirname, 'index.html'));
-  if (!robot) send('status', { message: 'Desktop controls failed to load. Check npm installation.' });
+  const toggle = () => { if (win.isVisible()) win.hide(); else { win.show(); win.focus(); } };
+  const pixels = Buffer.alloc(16 * 16 * 4);
+  for (let i = 0; i < pixels.length; i += 4) { pixels[i] = 232; pixels[i + 1] = 106; pixels[i + 2] = 121; pixels[i + 3] = 255; }
+  tray = new Tray(nativeImage.createFromBitmap(pixels, { width: 16, height: 16 }));
+  tray.setToolTip('Desktop Assistant');
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show / hide', click: toggle }, { label: 'Quit', click: () => app.quit() }]));
+  tray.on('double-click', toggle);
+  const clearSecond = () => {
+    clearTimeout(shortcutTimer); shortcutTimer = undefined;
+    globalShortcut.unregister('Alt+A');
+  };
+  const first = globalShortcut.register('Alt+D', () => {
+    clearSecond();
+    const second = globalShortcut.register('Alt+A', () => { clearSecond(); toggle(); });
+    if (second) shortcutTimer = setTimeout(clearSecond, 1500);
+  });
+  const fallback = globalShortcut.register('Ctrl+Shift+Space', toggle);
+  send('status', { message: first ? 'Shortcut: hold Alt, press D then A. Ctrl+Shift+Space also toggles the popup.' :
+    fallback ? 'Alt+D is unavailable. Use Ctrl+Shift+Space or the tray icon.' : 'Shortcuts unavailable. Use the tray icon.' });
 });
 ipcMain.handle('agent:run', (event, data) => { if (!validSender(event)) throw new Error('Invalid window.'); return run(data); });
 ipcMain.handle('agent:stop', event => { if (validSender(event)) cancel(); });
@@ -174,5 +197,5 @@ ipcMain.handle('agent:transcribe', async (event, data) => {
   const result = await api(data.key, 'audio/transcriptions', form, undefined, false);
   return result.text || '';
 });
-app.on('before-quit', cancel);
+app.on('before-quit', () => { quitting = true; cancel(); clearTimeout(shortcutTimer); globalShortcut.unregisterAll(); });
 app.on('window-all-closed', () => app.quit());
