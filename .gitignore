@@ -1,0 +1,4 @@
+workspace/
+.agent-memory.json
+.env
+node_modules/
