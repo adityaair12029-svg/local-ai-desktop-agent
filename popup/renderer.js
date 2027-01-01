@@ -37,6 +37,10 @@ el('settings-done').onclick = () => settings(false);
 el('hide').onclick = () => window.popupAgent.hide();
 el('engine-freefall').onclick = () => engine(true);
 el('engine-local').onclick = () => engine(false);
+el('windows-voice').onclick = () => {
+  el('task').focus();
+  log('Press Windows + H to use Windows voice typing in the task box.');
+};
 el('theme').onchange = () => {
   document.documentElement.dataset.theme = el('theme').value;
   try { localStorage.setItem('assistant-theme', el('theme').value); } catch {}
@@ -141,7 +145,9 @@ el('mic').onclick = async () => {
       try {
         log('Transcribing audio with OpenAI…');
         const blob = new Blob(chunks, { type: recorder.mimeType });
-        const text = await window.popupAgent.transcribe({ key: key(), audio: await blob.arrayBuffer(), mime: blob.type });
+        const result = await window.popupAgent.transcribe({ key: key(), audio: await blob.arrayBuffer(), mime: blob.type });
+        if (!result.ok) throw new Error(result.error + ' You can also type or press Windows + H in the task box.');
+        const text = result.text;
         el('task').value = text; el('task').dispatchEvent(new Event('input'));
         log('Review the transcript, then select Run task.'); status('idle', 'Waiting for you');
         if (text && el('auto').checked) el('run').click();

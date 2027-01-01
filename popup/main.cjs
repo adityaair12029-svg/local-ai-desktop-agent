@@ -33,7 +33,7 @@ function cancel() {
 }
 async function launchFreefall(key, model, task) {
   try { await fs.access(freefallPython); }
-  catch { throw new Error('Select Set up Freefall first. Python 3.12 is required.'); }
+  catch { throw new Error('Set up Freefall first in Settings. Install Python 3.12 or 3.13 if setup cannot find Python. Local mode needs no Python.'); }
   if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('Use an OpenAI model ID.');
   send('status', { message: 'Opening Freefall console. Type live there to confirm desktop control. Press Esc twice to stop.' });
   return new Promise((resolve, reject) => {
@@ -268,14 +268,18 @@ ipcMain.on('agent:approve', (event, data) => {
   }
 });
 ipcMain.handle('agent:transcribe', async (event, data) => {
-  if (!validSender(event) || typeof data?.key !== 'string' || !data.key ||
-      !(data.audio instanceof ArrayBuffer) || data.audio.byteLength > 8 * 1024 * 1024 ||
-      !String(data.mime).startsWith('audio/webm')) throw new Error('Invalid recording.');
-  const form = new FormData();
-  form.append('model', 'gpt-transcribe');
-  form.append('file', new Blob([data.audio], { type: 'audio/webm' }), 'recording.webm');
-  const result = await api(data.key, 'audio/transcriptions', form, undefined, false);
-  return result.text || '';
+  try {
+    if (!validSender(event) || typeof data?.key !== 'string' || !data.key ||
+        !(data.audio instanceof ArrayBuffer) || data.audio.byteLength > 8 * 1024 * 1024 ||
+        !String(data.mime).startsWith('audio/webm')) throw new Error('Invalid recording.');
+    const form = new FormData();
+    form.append('model', 'gpt-transcribe');
+    form.append('file', new Blob([data.audio], { type: 'audio/webm' }), 'recording.webm');
+    const result = await api(data.key, 'audio/transcriptions', form, undefined, false);
+    return { ok: true, text: result.text || '' };
+  } catch (error) {
+    return { ok: false, error: error.message || 'Transcription failed.' };
+  }
 });
 app.on('before-quit', event => {
   if (freefallChild) {

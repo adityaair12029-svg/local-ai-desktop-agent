@@ -1,5 +1,12 @@
 # Local AI Desktop Agent
 
+## Troubleshooting on Windows
+
+- **429 while recording** means the API reported a quota, spending or rate limit. Check the [API billing](https://platform.openai.com/settings/organization/billing/overview) and [usage](https://platform.openai.com/usage) for the project that owns the key. A ChatGPT subscription does not provide API credits. If it is a rate limit, wait before retrying. See the [API error guide](https://developers.openai.com/api/docs/guides/error-codes).
+- **Voice without the microphone button** Click the task box and press **Windows + H** for Windows voice typing, if enabled on your PC. The popup microphone uses the OpenAI transcription API. The assistant still needs API access to run a task.
+- **Python 3.12 not found** Freefall setup requires Python 3.12 or 3.13 with the Python launcher. Install one from [Python for Windows](https://www.python.org/downloads/windows/), then select **Set up Freefall** again. Select **Local** to use the popup without Python.
+- After updating, extract the whole ZIP into a new folder and launch its `popup/start.cmd`. An already running popup will keep using the old code until you quit it from the tray.
+
 ## Start on Windows
 
 1. Extract the entire ZIP to a folder. Open `popup` and double-click `start.cmd`.
