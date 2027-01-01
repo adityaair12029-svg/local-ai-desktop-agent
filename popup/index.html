@@ -4,32 +4,78 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; connect-src 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Local AI Assistant</title>
+  <title>Desktop Assistant</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header><div class="mark">AI</div><div><h1>Desktop Assistant</h1><small>Local popup · OpenAI API</small></div></header>
-  <details id="settings" open>
-    <summary>API settings</summary>
+<main id="app">
+  <header class="top">
+    <div class="brand">
+      <svg class="drop" viewBox="0 0 32 32" aria-hidden="true">
+        <defs><linearGradient id="drop-fill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff986b"/><stop offset=".55" stop-color="#ff6233"/><stop offset="1" stop-color="#e34a1c"/></linearGradient></defs>
+        <path d="M4 4c7 1 17 3 21 8 5 6 3 13-3 16-6 3-12 0-14-6L4 4Z" fill="url(#drop-fill)" stroke="#fff" stroke-width="1.5"/>
+      </svg>
+      <h1>Desktop Assistant</h1>
+    </div>
+    <div class="top-actions">
+      <span class="status" id="status" data-state="idle"><i></i><span id="status-text">Waiting for you</span></span>
+      <button id="settings-toggle" class="icon-button" aria-label="Settings" aria-expanded="false" title="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.6 3.6 10.3 2h3.4l.7 1.6 1.7.7 1.6-.7 2.4 2.4-.7 1.6.7 1.7 1.6.7v3.4l-1.6.7-.7 1.7.7 1.6-2.4 2.4-1.6-.7-1.7.7-.7 1.6h-3.4l-.7-1.6-1.7-.7-1.6.7-2.4-2.4.7-1.6-.7-1.7-1.6-.7V9l1.6-.7.7-1.7-.7-1.6 2.4-2.4 1.6.7 1.7-.7Z" transform="translate(0 1) scale(1 .95)"/><circle cx="12" cy="11.5" r="3.2"/></svg>
+      </button>
+      <button id="hide" class="icon-button" aria-label="Hide popup" title="Hide popup">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="controls">
+    <div class="composer">
+      <button id="mic" class="mic" aria-label="Record voice" title="Record voice">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/></svg>
+      </button>
+      <textarea id="task" rows="1" aria-label="Task" placeholder="Ask Desktop Assistant to do something"></textarea>
+      <button id="run" class="send" aria-label="Run task" title="Run task">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </button>
+    </div>
+    <div class="segments" role="group" aria-label="Assistant engine">
+      <button id="engine-freefall" class="selected" aria-pressed="true">Freefall</button>
+      <button id="engine-local" aria-pressed="false">Local</button>
+    </div>
+    <input id="freefall" type="checkbox" checked hidden>
+    <p id="engine-note" class="note">Freefall opens an interactive console for live control.</p>
+    <label class="screen-toggle"><input id="screen" type="checkbox"><span>Allow screen images for this task</span></label>
+  </section>
+
+  <section id="settings" class="settings" hidden>
+    <div class="section-heading"><strong>Settings</strong><button id="settings-done" class="text-button">Done</button></div>
     <label>OpenAI API key <input id="key" type="password" autocomplete="off" placeholder="Paste API key"></label>
     <label>Model <input id="model" value="gpt-5.4-mini"></label>
-    <small>Key stays in this running app. API usage may cost money.</small>
-  </details>
-  <label class="tasklabel">Your task <textarea id="task" rows="3" placeholder="Describe the current screen…"></textarea></label>
-  <div class="row">
-    <button id="mic">● Record voice</button>
-    <button id="run" class="primary">Run task</button>
-    <button id="stop" disabled>Stop</button>
-  </div>
-  <label class="check"><input id="screen" type="checkbox"> Allow screen images for this task</label>
-  <label class="check"><input id="auto" type="checkbox"> Run after transcription</label>
-  <label class="check"><input id="speak" type="checkbox" checked> Read final response aloud</label>
-  <small>Voice recordings and approved screen images go to OpenAI for processing.</small>
-  <section id="approval" hidden>
-    <strong>Review action</strong><pre id="proposal"></pre>
-    <div class="row"><button id="yes" class="primary">Approve</button><button id="no">Decline</button></div>
+    <label>Appearance
+      <select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </label>
+    <label class="screen-toggle"><input id="auto" type="checkbox"><span>Run after transcription</span></label>
+    <label class="screen-toggle"><input id="speak" type="checkbox" checked><span>Read final response aloud</span></label>
+    <button id="setup" class="secondary">Set up Freefall</button>
+    <p class="note">Key stays in this session. Voice and approved screen images go to OpenAI. API usage may cost money.</p>
   </section>
-  <pre id="log" aria-live="polite">Ready.</pre>
-  <script src="renderer.js"></script>
+
+  <section id="approval" class="approval" hidden>
+    <div class="section-heading"><strong>Review action</strong><span class="hold-dot"></span></div>
+    <pre id="proposal"></pre>
+    <div class="row"><button id="yes" class="primary">Approve</button><button id="no" class="secondary">Decline</button></div>
+  </section>
+
+  <section class="activity">
+    <div class="section-heading"><span class="section-label">Now</span><button id="stop" class="stop" disabled hidden>■ Stop</button></div>
+    <div class="activity-card">
+      <strong id="task-title">Ready for a task</strong>
+      <ol id="steps" hidden></ol>
+    <pre id="log" aria-live="polite">Add your API key in Settings, then type or record a request.</pre>
+    </div>
+  </section>
+  <footer><span>Show or hide</span><span class="keycaps"><kbd>Alt</kbd><kbd>D</kbd><kbd>A</kbd></span></footer>
+</main>
+<script src="renderer.js"></script>
 </body>
 </html>

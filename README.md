@@ -4,6 +4,21 @@ A small Windows desktop and coding assistant built with Node.js and the OpenAI R
 
 ## Desktop popup
 
+The popup uses a compact layout and light/dark palettes inspired by Freefall. Its Settings panel includes the API key, appearance, voice options and Freefall setup. The engine selector switches between Freefall and the local popup controller. The local controller shows completed actions under Now.
+
+### Bundled Freefall engine
+
+The complete supplied Freefall source is in `vendor/freefall`, including its MIT license. The popup can launch the bundled Python engine. Freefall runs in a separate interactive console for its live-mode confirmation and progress. The existing popup engine remains available by clearing **Use Freefall engine**.
+
+1. Install Python 3.12 with the Python launcher from [Python.org](https://www.python.org/downloads/release/python-31210/) if it is not already installed.
+2. Start `popup/start.cmd`. In the popup, select **Set up Freefall** and wait for the separate setup window to finish installing packages.
+3. Enter your OpenAI API key and model, enable **Allow screen images for this task**, and enter or record a task.
+4. Select **Run task**. In the Freefall console, type `live` when asked to confirm. Press Esc twice in that console to stop Freefall.
+
+Freefall setup requires internet access and downloads Python dependencies. The popup's recorded voice is transcribed before the task is sent. This integration does not stream live speech to Freefall. The upstream Windows engine is a preview and has not been tested end to end here.
+
+### Original popup engine
+
 For a floating window with a microphone button, open the `popup` folder and double-click `start.cmd`. The first launch builds a small Windows desktop component with the .NET Framework compiler and installs Electron. It needs an internet connection and Node.js with npm. It may take several minutes. This is a source distribution, not a prebuilt installer. Visual Studio is not required.
 
 Enter your OpenAI API key in the popup. Select **Record voice** to dictate a task. Enable **Run after transcription** if you want the task to start after recording. To allow screen-based actions, select **Allow screen images for this task**. Review and approve each proposed action in the popup. Select **Stop** to interrupt the task.

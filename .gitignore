@@ -4,3 +4,4 @@ workspace-popup/
 .env
 node_modules/
 popup/DesktopBridge.exe
+vendor/freefall/.venv/

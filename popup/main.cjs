@@ -1,11 +1,13 @@
-const { app, BrowserWindow, ipcMain, desktopCapturer, screen, session, globalShortcut, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, desktopCapturer, screen, session, globalShortcut, Tray, Menu, nativeImage, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
-let win, core, running, pending, tray, shortcutTimer, quitting = false;
+let win, core, running, pending, tray, shortcutTimer, freefallChild, quitting = false;
+const freefallRoot = path.join(__dirname, '..', 'vendor', 'freefall');
+const freefallPython = path.join(freefallRoot, '.venv', 'Scripts', 'python.exe');
 const root = path.join(__dirname, '..', 'workspace-popup');
 const send = (kind, data = {}) => { if (win && !win.isDestroyed()) win.webContents.send('agent:event', { kind, ...data }); };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -18,10 +20,35 @@ function approval(message) {
   });
 }
 function cancel() {
+  if (freefallChild && !quitting) {
+    send('status', { message: 'Freefall is running in its console. Press Esc twice there to stop it.' });
+    return;
+  }
+  if (freefallChild && quitting) freefallChild.kill();
   if (running) running.abort();
   if (pending) { pending.resolve(false); pending = null; }
   send('closeApproval');
   if (win && !win.isDestroyed() && !win.isVisible()) win.showInactive();
+}
+async function launchFreefall(key, model, task) {
+  try { await fs.access(freefallPython); }
+  catch { throw new Error('Select Set up Freefall first. Python 3.12 is required.'); }
+  if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error('Use an OpenAI model ID.');
+  send('status', { message: 'Opening Freefall console. Type live there to confirm desktop control. Press Esc twice to stop.' });
+  return new Promise((resolve, reject) => {
+    const child = spawn(path.join(__dirname, 'DesktopBridge.exe'), [
+      'freefall', freefallPython, path.join(__dirname, 'freefall-runner.py'), freefallRoot
+    ], {
+      cwd: freefallRoot, stdio: 'ignore', windowsHide: true,
+      env: { ...process.env, OPENAI_API_KEY: key, POPUP_FREEFALL_TASK: task, POPUP_FREEFALL_MODEL: model }
+    });
+    freefallChild = child;
+    child.on('error', error => { freefallChild = null; reject(error); });
+    child.on('close', code => {
+      freefallChild = null;
+      resolve(code === 0 ? 'Freefall finished or was stopped.' : 'Freefall exited with code ' + code + '. Check its console for details.');
+    });
+  });
 }
 async function api(key, endpoint, body, signal, json = true) {
   const headers = { Authorization: 'Bearer ' + key };
@@ -83,7 +110,10 @@ async function run(data) {
   let shot;
   try {
     await fs.mkdir(root, { recursive: true });
-    if (!await approval('Send this task to OpenAI for processing?\n' + task)) return 'Task declined.';
+    if (data.freefall && !data.screen) throw new Error('Enable screen images to use Freefall.');
+    const prompt = data.freefall ? 'Send this task and screen images to OpenAI through Freefall? A separate console will ask for live confirmation.' : 'Send this task to OpenAI for processing?';
+    if (!await approval(prompt + '\n' + task)) return 'Task declined.';
+    if (data.freefall) return await launchFreefall(key, model, task);
     for (let step = 0; step < 12 && !signal.aborted; step++) {
       send('status', { message: 'Thinking… step ' + (step + 1) });
       const instructions = 'You are a desktop and coding assistant. Return one action at a time. ' +
@@ -135,6 +165,9 @@ async function run(data) {
         }
       } catch (e) { result = 'Action failed: ' + e.message; }
       if (signal.aborted) return 'Stopped.';
+      const stepState = result === 'User declined.' ? 'declined' : result.startsWith('Action failed:') ? 'failed' : 'done';
+      send('step', { state: stepState, message: a.action[0].toUpperCase() + a.action.slice(1) +
+        (stepState === 'done' ? ' completed' : ' ' + stepState) });
       history.push({ action: a.action, path: a.path, message: a.message, result });
     }
     return signal.aborted ? 'Stopped.' : 'Stopped after 12 steps.';
@@ -147,11 +180,12 @@ async function run(data) {
 app.whenReady().then(async () => {
   core = await import('../core.mjs');
   win = new BrowserWindow({
-    width: 460, height: 760, minWidth: 380, minHeight: 500, alwaysOnTop: true,
+    width: 416, height: 355, minWidth: 416, minHeight: 250, frame: false, resizable: false,
+    backgroundColor: '#1d1f26', alwaysOnTop: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   const area = screen.getPrimaryDisplay().workArea;
-  win.setPosition(area.x + Math.max(0, area.width - 480), area.y + 20);
+  win.setPosition(area.x + Math.max(0, area.width - 436), area.y + 20);
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', event => event.preventDefault());
   win.on('close', event => { if (!quitting) { event.preventDefault(); win.hide(); } });
@@ -177,11 +211,24 @@ app.whenReady().then(async () => {
     if (second) shortcutTimer = setTimeout(clearSecond, 1500);
   });
   const fallback = globalShortcut.register('Ctrl+Shift+Space', toggle);
-  send('status', { message: first ? 'Shortcut: hold Alt, press D then A. Ctrl+Shift+Space also toggles the popup.' :
+  send('shortcut', { message: first ? 'Hold Alt, press D then A. Ctrl+Shift+Space also toggles the popup.' :
     fallback ? 'Alt+D is unavailable. Use Ctrl+Shift+Space or the tray icon.' : 'Shortcuts unavailable. Use the tray icon.' });
 });
 ipcMain.handle('agent:run', (event, data) => { if (!validSender(event)) throw new Error('Invalid window.'); return run(data); });
 ipcMain.handle('agent:stop', event => { if (validSender(event)) cancel(); });
+ipcMain.on('agent:hide', event => { if (validSender(event)) win.hide(); });
+ipcMain.on('agent:resize', (event, height) => {
+  if (!validSender(event) || !Number.isFinite(height)) return;
+  const max = Math.min(720, screen.getPrimaryDisplay().workArea.height - 40);
+  const next = Math.max(250, Math.min(max, Math.ceil(height)));
+  const [, current] = win.getContentSize();
+  if (Math.abs(current - next) > 1) win.setContentSize(416, next);
+});
+ipcMain.handle('agent:setupFreefall', async event => {
+  if (!validSender(event)) throw new Error('Invalid window.');
+  const error = await shell.openPath(path.join(__dirname, 'setup-freefall.cmd'));
+  if (error) throw new Error(error);
+});
 ipcMain.on('agent:approve', (event, data) => {
   if (validSender(event) && pending && pending.id === data.id) {
     const resolve = pending.resolve; pending = null; resolve(data.yes === true);
@@ -197,5 +244,13 @@ ipcMain.handle('agent:transcribe', async (event, data) => {
   const result = await api(data.key, 'audio/transcriptions', form, undefined, false);
   return result.text || '';
 });
-app.on('before-quit', () => { quitting = true; cancel(); clearTimeout(shortcutTimer); globalShortcut.unregisterAll(); });
+app.on('before-quit', event => {
+  if (freefallChild) {
+    event.preventDefault();
+    send('status', { message: 'Stop Freefall with Esc twice in its console before quitting.' });
+    win.show();
+    return;
+  }
+  quitting = true; cancel(); clearTimeout(shortcutTimer); globalShortcut.unregisterAll();
+});
 app.on('window-all-closed', () => app.quit());
