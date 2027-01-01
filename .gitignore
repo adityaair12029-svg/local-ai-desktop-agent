@@ -1,4 +1,5 @@
 workspace/
+workspace-popup/
 .agent-memory.json
 .env
 node_modules/
