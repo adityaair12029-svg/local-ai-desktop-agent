@@ -1,5 +1,17 @@
 # Local AI Desktop Agent
 
+## Start on Windows
+
+1. Extract the entire ZIP to a folder. Open `popup` and double-click `start.cmd`.
+2. The first launch builds the Windows component and downloads Electron. Keep the terminal open until the popup appears. Node.js 22.12 or newer and an internet connection are required.
+3. Open Settings in the popup, enter your OpenAI API key and close Settings with **Done**. API billing is separate from a ChatGPT subscription.
+4. Local mode is selected initially. For a desktop task, enable **Allow screen images for this task**, type a request, then select **Run task**. Review each action before approving it. The microphone transcribes a short recording using the API.
+5. While the app is running, hold Alt and press D then A within 1.5 seconds to show or hide it. Ctrl+Shift+Space and the tray menu are alternatives.
+
+If the popup reports HTTP 429, check the API project's billing and usage limits. A 429 can also mean requests are arriving too quickly. If the launcher fails, keep its terminal open and copy the error text without your API key. Do not share your key in chat.
+
+The optional Freefall engine needs Python 3.12 and its launcher. See the setup steps below. The local popup does not need Python.
+
 A small Windows desktop and coding assistant built with Node.js and the OpenAI Responses API. It proposes one action at a time and asks before sharing files or screenshots, writing files, clicking, or typing.
 
 ## Desktop popup
@@ -8,7 +20,7 @@ The popup uses a compact layout and light/dark palettes inspired by Freefall. It
 
 ### Bundled Freefall engine
 
-The complete supplied Freefall source is in `vendor/freefall`, including its MIT license. The popup can launch the bundled Python engine. Freefall runs in a separate interactive console for its live-mode confirmation and progress. The existing popup engine remains available by clearing **Use Freefall engine**.
+The complete supplied Freefall source is in `vendor/freefall`, including its MIT license. The popup can launch the bundled Python engine. Freefall runs in a separate interactive console for its live-mode confirmation and progress. Select **Local** to use the popup controller.
 
 1. Install Python 3.12 with the Python launcher from [Python.org](https://www.python.org/downloads/release/python-31210/) if it is not already installed.
 2. Start `popup/start.cmd`. In the popup, select **Set up Freefall** and wait for the separate setup window to finish installing packages.
@@ -29,9 +41,9 @@ The popup uses the primary display. Hold Alt, press D, then press A within 1.5 s
 
 The desktop component uses Windows and .NET Framework, without RobotJS or a C++ build. If installation fails, see the terminal message from `start.cmd`. This popup is a basic prototype and has not been tested with a live API key or microphone on every Windows setup.
 
-## Requirements
+## Terminal mode requirements
 
-- Node.js 20 or newer
+- Node.js 22.12 or newer
 - Windows with PowerShell for desktop actions
 - An OpenAI API key and access to a model supporting Responses API structured outputs. Screen analysis also needs image input.
 - API requests may incur charges. ChatGPT subscriptions and API billing are separate.

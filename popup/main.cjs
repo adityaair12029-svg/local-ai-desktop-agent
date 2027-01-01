@@ -6,6 +6,7 @@ const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 let win, core, running, pending, tray, shortcutTimer, freefallChild, quitting = false;
+const smokeTest = process.argv.includes('--smoke-test');
 const freefallRoot = path.join(__dirname, '..', 'vendor', 'freefall');
 const freefallPython = path.join(freefallRoot, '.venv', 'Scripts', 'python.exe');
 const root = path.join(__dirname, '..', 'workspace-popup');
@@ -56,7 +57,19 @@ async function api(key, endpoint, body, signal, json = true) {
   const response = await fetch('https://api.openai.com/v1/' + endpoint, {
     method: 'POST', headers, body: json ? JSON.stringify(body) : body, signal
   });
-  if (!response.ok) throw new Error('OpenAI API returned ' + response.status + '. Check model access, key and usage.');
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    const code = detail.error?.code || detail.error?.type;
+    if (response.status === 429 && ['insufficient_quota', 'credit_balance_exhausted'].includes(code))
+      throw new Error('OpenAI API balance is exhausted. Check the API billing account.');
+    if (response.status === 429 && typeof code === 'string' && code.includes('limit_exceeded') && code !== 'rate_limit_exceeded')
+      throw new Error('OpenAI API spending or usage limit reached. Check your project limits.');
+    if (response.status === 429)
+      throw new Error('OpenAI API limit reached (429). Check API usage and limits, or wait before retrying.');
+    if (response.status === 401) throw new Error('OpenAI API key was not accepted. Check the key in Settings.');
+    if (response.status === 404) throw new Error('The API model was not found or is unavailable to this project. Check the model in Settings.');
+    throw new Error('OpenAI API returned ' + response.status + '. Check your API project and model settings.');
+  }
   return response.json();
 }
 function validSender(event) { return win && !win.isDestroyed() && event.sender === win.webContents; }
@@ -181,6 +194,7 @@ app.whenReady().then(async () => {
   core = await import('../core.mjs');
   win = new BrowserWindow({
     width: 416, height: 355, minWidth: 416, minHeight: 250, frame: false, resizable: false,
+    show: !smokeTest,
     backgroundColor: '#1d1f26', alwaysOnTop: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
@@ -194,6 +208,19 @@ app.whenReady().then(async () => {
       (!details.mediaTypes || details.mediaTypes.every(t => t === 'audio')));
   });
   await win.loadFile(path.join(__dirname, 'index.html'));
+  if (smokeTest) {
+    const ready = await win.webContents.executeJavaScript(`Boolean(window.popupAgent &&
+      document.getElementById('run').onclick && document.getElementById('mic').onclick &&
+      document.getElementById('engine-local').getAttribute('aria-pressed') === 'true')`);
+    if (!ready) throw new Error('Popup controls did not initialize.');
+    const size = JSON.parse(await bridge(['size']));
+    if (!(size.width > 0 && size.height > 0)) throw new Error('Desktop size unavailable.');
+    await fs.writeFile(path.join(__dirname, 'smoke-result.json'), JSON.stringify({ passed: true, size }));
+    console.log('Smoke test passed: popup, preload and desktop component.');
+    quitting = true;
+    app.exit(0);
+    return;
+  }
   const toggle = () => { if (win.isVisible()) win.hide(); else { win.show(); win.focus(); } };
   const pixels = Buffer.alloc(16 * 16 * 4);
   for (let i = 0; i < pixels.length; i += 4) { pixels[i] = 232; pixels[i + 1] = 106; pixels[i + 2] = 121; pixels[i + 3] = 255; }
@@ -213,6 +240,12 @@ app.whenReady().then(async () => {
   const fallback = globalShortcut.register('Ctrl+Shift+Space', toggle);
   send('shortcut', { message: first ? 'Hold Alt, press D then A. Ctrl+Shift+Space also toggles the popup.' :
     fallback ? 'Alt+D is unavailable. Use Ctrl+Shift+Space or the tray icon.' : 'Shortcuts unavailable. Use the tray icon.' });
+}).catch(async error => {
+  console.error('Desktop Assistant startup failed:', error);
+  if (smokeTest) await fs.writeFile(path.join(__dirname, 'smoke-result.json'), JSON.stringify({ passed: false, error: error.message })).catch(() => {});
+  if (!smokeTest) require('electron').dialog.showErrorBox('Desktop Assistant could not start', error.message);
+  quitting = true;
+  app.exit(1);
 });
 ipcMain.handle('agent:run', (event, data) => { if (!validSender(event)) throw new Error('Invalid window.'); return run(data); });
 ipcMain.handle('agent:stop', event => { if (validSender(event)) cancel(); });

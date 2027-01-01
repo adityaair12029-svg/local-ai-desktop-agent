@@ -4,4 +4,5 @@ workspace-popup/
 .env
 node_modules/
 popup/DesktopBridge.exe
+popup/smoke-result.json
 vendor/freefall/.venv/
