@@ -19,11 +19,45 @@ $env:OPENAI_MODEL = Read-Host "API model ID"
 node agent.mjs --desktop
 ~~~
 
+## Voice on Windows
+
+For push-to-talk, run:
+
+~~~powershell
+node agent.mjs --desktop --voice
+~~~
+
+At `Task>`, press Enter, speak one task, then review the transcript. Approvals use the keyboard. The final response is read aloud using the Windows voice.
+
+For hands-free listening, run:
+
+~~~powershell
+node agent.mjs --desktop --hands-free
+~~~
+
+Speak a task when the terminal says it is listening. When asked to approve an action, say “confirm action” to approve. Any other response declines. Review the terminal for proposed changes. Say “quit agent” or press Ctrl+C to stop. Hands-free mode listens repeatedly until stopped. Use it only in a quiet, private place.
+
+Voice uses the installed Windows desktop speech recognizer and synthesizer. Available languages depend on the recognizers installed on your computer. List them with:
+
+~~~powershell
+powershell -NoProfile -File .\speech.ps1 -Mode list
+~~~
+
+To choose an available recognizer culture, set `AGENT_SPEECH_CULTURE` before starting, for example:
+
+~~~powershell
+$env:AGENT_SPEECH_CULTURE = "en-US"
+~~~
+
+Use a culture from the list. Hindi recognition may be unavailable. If speech fails, use typed input. The microphone is used during listening, and the recognized text is sent to the API when you approve the task.
+
+If Windows reports that running scripts is disabled, desktop and built-in voice actions cannot run in this setup. Ask your administrator about an approved option. You can still use coding mode with `node agent.mjs` and enter tasks by typing. Windows voice typing can also enter text at the Task prompt when available.
+
 For coding only, omit `--desktop`. The default workspace is a folder named `workspace` beside the agent. To use another folder, pass `--workspace` with its path. Use a dedicated folder containing only material you intend to share with the API.
 
 Try a task such as “Create a JavaScript calculator in calculator.mjs.” Review the proposed file and answer y to approve each write. The agent cannot run generated code or shell commands. Run and review code yourself before using it.
 
-For desktop tasks, try “Describe the current screen” and approve the screenshot only if it contains nothing private. The agent can click the primary screen and type up to 1,000 printable ASCII characters into the focused field. It cannot press Enter or use keyboard shortcuts. Clicks can still trigger consequential actions, so check the location and current window before approving. Display scaling and multi-monitor setups can affect coordinates.
+For desktop tasks, try “Describe the current screen” and approve the screenshot only if it contains nothing private. The agent can click and scroll on the primary screen, press basic navigation keys, and type up to 1,000 printable ASCII characters into the focused field. Clicks and Enter can trigger consequential actions, so check the location and current window before approving. Display scaling and multi-monitor setups can affect coordinates.
 
 ## Feedback memory
 
@@ -44,6 +78,7 @@ The tests cover path handling, feedback ranking and API text extraction. They do
 - `agent.mjs` implements the interactive loop and API requests.
 - `core.mjs` contains workspace paths, memory ranking and response parsing.
 - `desktop.ps1` handles the optional Windows screen, click and typing actions.
+- `speech.ps1` provides optional Windows voice input and output.
 - `test/` contains offline tests.
 
 Screenshots and approved file contents go to the OpenAI API for the next decision. Review the task, feedback and files before approving. The API key stays in the environment and is never written to the project by the agent. Do not commit keys, private files or screenshots. Stop the process with Ctrl+C if needed.
