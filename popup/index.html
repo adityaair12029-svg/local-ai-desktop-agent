@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; media-src 'self' blob:; connect-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local AI Assistant</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><div class="mark">AI</div><div><h1>Desktop Assistant</h1><small>Local popup · OpenAI API</small></div></header>
+  <details id="settings" open>
+    <summary>API settings</summary>
+    <label>OpenAI API key <input id="key" type="password" autocomplete="off" placeholder="Paste API key"></label>
+    <label>Model <input id="model" value="gpt-5.4-mini"></label>
+    <small>Key stays in this running app. API usage may cost money.</small>
+  </details>
+  <label class="tasklabel">Your task <textarea id="task" rows="3" placeholder="Describe the current screen…"></textarea></label>
+  <div class="row">
+    <button id="mic">● Record voice</button>
+    <button id="run" class="primary">Run task</button>
+    <button id="stop" disabled>Stop</button>
+  </div>
+  <label class="check"><input id="screen" type="checkbox"> Allow screen images for this task</label>
+  <label class="check"><input id="auto" type="checkbox"> Run after transcription</label>
+  <label class="check"><input id="speak" type="checkbox" checked> Read final response aloud</label>
+  <small>Voice recordings and approved screen images go to OpenAI for processing.</small>
+  <section id="approval" hidden>
+    <strong>Review action</strong><pre id="proposal"></pre>
+    <div class="row"><button id="yes" class="primary">Approve</button><button id="no">Decline</button></div>
+  </section>
+  <pre id="log" aria-live="polite">Ready.</pre>
+  <script src="renderer.js"></script>
+</body>
+</html>
