@@ -2,6 +2,16 @@
 
 A small Windows desktop and coding assistant built with Node.js and the OpenAI Responses API. It proposes one action at a time and asks before sharing files or screenshots, writing files, clicking, or typing.
 
+## Desktop popup
+
+For a floating window with a microphone button, open the `popup` folder and double-click `start.cmd`. The first launch installs Electron and desktop-control dependencies and needs an internet connection and Node.js with npm. It may take several minutes. This is a source distribution, not a prebuilt installer.
+
+Enter your OpenAI API key in the popup. Select **Record voice** to dictate a task. Enable **Run after transcription** if you want the task to start after recording. To allow screen-based actions, select **Allow screen images for this task**. Review and approve each proposed action in the popup. Select **Stop** to interrupt the task.
+
+Voice recordings and approved screen images are sent to OpenAI. API usage may incur charges. The key is held in the running popup and is not saved by the app. Windows may ask for microphone permission. The popup does not require the PowerShell scripts used by the older terminal mode.
+
+The popup uses the primary display. Desktop controls require the native RobotJS dependency to install successfully. If installation fails, see the terminal message from `start.cmd`. This popup is a basic prototype and has not been tested with a live API key or microphone on every Windows setup.
+
 ## Requirements
 
 - Node.js 20 or newer
